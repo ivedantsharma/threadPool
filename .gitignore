@@ -1,0 +1,7 @@
+# Ignore binary/executable files
+*.o
+*.exe
+*.out
+threadpool_test
+.DS_Store
+.vscode/
