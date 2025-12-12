@@ -1,36 +1,34 @@
 #include <iostream>
-#include <vector>
 #include <chrono>
 #include "ThreadPool.h"
 
-// A task that actually returns a value (no console printing to avoid mess)
-int square(int x) {
-    std::this_thread::sleep_for(std::chrono::milliseconds(100)); // Simulate calculation time
-    return x * x;
+void heavyTask(int id) {
+    // Simulate heavy work to keep threads busy
+    std::this_thread::sleep_for(std::chrono::seconds(2));
+    std::cout << "Task " << id << " finished." << std::endl;
 }
 
 int main() {
-    ThreadPool pool(4);
-    
-    // A vector to hold the "futures" (the promises of a result)
-    std::vector<std::future<int>> results;
+    // Only 2 threads, but we will submit many tasks
+    ThreadPool pool(2);
 
-    std::cout << "Submitting 8 square calculation tasks..." << std::endl;
+    std::cout << "Submitting tasks..." << std::endl;
 
-    for(int i = 0; i < 8; ++i) {
-        // enqueue now returns a std::future<int>
-        results.emplace_back(
-            pool.enqueue(square, i)
-        );
+    // 1. Fill the pool with low priority tasks (Priority 1)
+    for(int i = 1; i <= 4; ++i) {
+        pool.enqueue(1, [i] {
+            heavyTask(i);
+            std::cout << "Low Priority Task " << i << " executed." << std::endl;
+        });
     }
 
-    std::cout << "Waiting for results..." << std::endl;
-
-    // Retrieve the results
-    for(size_t i = 0; i < results.size(); ++i) {
-        // .get() will block until the result is ready
-        std::cout << "Task " << i << " result: " << results[i].get() << std::endl;
-    }
+    // 2. Submit a HIGH priority task (Priority 10)
+    // Even though this is submitted LAST, it should be executed as soon as a thread frees up
+    // likely BEFORE the later low-priority tasks.
+    pool.enqueue(10, [] {
+        heavyTask(99); 
+        std::cout << "!!! HIGH PRIORITY TASK 99 EXECUTED !!!" << std::endl;
+    });
 
     return 0;
 }

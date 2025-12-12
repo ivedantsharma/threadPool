@@ -1,14 +1,15 @@
 #ifndef THREAD_POOL_H
 #define THREAD_POOL_H
 
+// ... (includes remain the same) ...
 #include <vector>
 #include <queue>
 #include <thread>
 #include <mutex>
 #include <condition_variable>
 #include <functional>
-#include <future>   // <--- Added for std::future
-#include <memory>   // <--- Added for std::make_shared
+#include <future>
+#include <memory>
 #include <stdexcept>
 
 class ThreadPool {
@@ -16,37 +17,46 @@ public:
     ThreadPool(size_t numThreads);
     ~ThreadPool();
 
-    // Template function to submit tasks
+    // ADDED: priority argument (default is 0/Low)
     template<class F, class... Args>
-    auto enqueue(F&& f, Args&&... args) 
+    auto enqueue(int priority, F&& f, Args&&... args) 
         -> std::future<typename std::invoke_result<F, Args...>::type>;
 
 private:
+    // 1. Define a wrapper for the task to hold priority
+    struct Task {
+        int priority;
+        std::function<void()> func;
+
+        // Operator overloading for priority_queue comparison
+        // Note: priority_queue is a Max Heap, so the largest int is top priority.
+        bool operator<(const Task& other) const {
+            return priority < other.priority; 
+        }
+    };
+
     std::vector<std::thread> workers;
-    std::queue<std::function<void()>> tasks;
+
+    // 2. Change queue to priority_queue
+    std::priority_queue<Task> tasks; 
     
     std::mutex queueMutex;
     std::condition_variable condition;
     bool stop;
 };
 
-// --------------------------------------------------------------------------
-// Template Implementation (Must be in header)
-// --------------------------------------------------------------------------
+// ... (Template implementation below) ...
 
 template<class F, class... Args>
-auto ThreadPool::enqueue(F&& f, Args&&... args) 
+auto ThreadPool::enqueue(int priority, F&& f, Args&&... args) 
     -> std::future<typename std::invoke_result<F, Args...>::type>
 {
-    // The return type of the function f
     using return_type = typename std::invoke_result<F, Args...>::type;
 
-    // Wrap the task in a packaged_task so we can get a future from it
     auto task = std::make_shared<std::packaged_task<return_type()>>(
         std::bind(std::forward<F>(f), std::forward<Args>(args)...)
     );
     
-    // Get the future result
     std::future<return_type> res = task->get_future();
 
     {
@@ -55,9 +65,8 @@ auto ThreadPool::enqueue(F&& f, Args&&... args)
         if(stop)
             throw std::runtime_error("enqueue on stopped ThreadPool");
 
-        // Add the task to the queue
-        // We wrap it in a void lambda because our queue is strictly queue<function<void()>>
-        tasks.emplace([task](){ (*task)(); });
+        // 3. Push the Task struct into the priority queue
+        tasks.push({ priority, [task](){ (*task)(); } });
     }
 
     condition.notify_one();

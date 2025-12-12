@@ -1,11 +1,11 @@
 #include "ThreadPool.h"
 
-// Constructor
 ThreadPool::ThreadPool(size_t numThreads) : stop(false) {
     for(size_t i = 0; i < numThreads; ++i) {
         workers.emplace_back([this] {
             while(true) {
-                std::function<void()> task;
+                // We need to extract the function from the Task struct
+                std::function<void()> task_func;
 
                 {
                     std::unique_lock<std::mutex> lock(this->queueMutex);
@@ -17,17 +17,17 @@ ThreadPool::ThreadPool(size_t numThreads) : stop(false) {
                     if(this->stop && this->tasks.empty())
                         return;
 
-                    task = std::move(this->tasks.front());
+                    // priority_queue uses top() to peek and pop() to remove
+                    task_func = this->tasks.top().func; 
                     this->tasks.pop();
                 }
 
-                task();
+                task_func();
             }
         });
     }
 }
-
-// Destructor
+// ... (Destructor remains exactly the same) ...
 ThreadPool::~ThreadPool() {
     {
         std::unique_lock<std::mutex> lock(queueMutex);
