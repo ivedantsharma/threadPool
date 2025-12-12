@@ -5,3 +5,6 @@
 threadpool_test
 .DS_Store
 .vscode/
+
+# Ignore the entire build directory
+build/

@@ -1,3 +1,0 @@
-/home/vedant-sharma/Desktop/QuantThreadPool/build/CMakeFiles/threadpool_test.dir
-/home/vedant-sharma/Desktop/QuantThreadPool/build/CMakeFiles/edit_cache.dir
-/home/vedant-sharma/Desktop/QuantThreadPool/build/CMakeFiles/rebuild_cache.dir
