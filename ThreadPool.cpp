@@ -1,4 +1,5 @@
 #include "ThreadPool.h"
+#include <stdexcept>
 
 // Constructor
 ThreadPool::ThreadPool(size_t numThreads) : stop(false) {
