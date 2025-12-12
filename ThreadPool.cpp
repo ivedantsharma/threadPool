@@ -1,10 +1,23 @@
 #include "ThreadPool.h"
+#include <iostream>
 
 ThreadPool::ThreadPool(size_t numThreads) : stop(false) {
     for(size_t i = 0; i < numThreads; ++i) {
-        workers.emplace_back([this] {
+        workers.emplace_back([this, i] {
+            
+            // Pinning thread
+            #ifdef __linux__
+                cpu_set_t cpuset;
+                CPU_ZERO(&cpuset);
+                CPU_SET(i % std::thread::hardware_concurrency(), &cpuset);
+                
+                int rc = pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), &cpuset);
+                if (rc != 0) {
+                    std::cerr << "Error calling pthread_setaffinity_np: " << rc << "\n";
+                }
+            #endif
+
             while(true) {
-                // We need to extract the function from the Task struct
                 std::function<void()> task_func;
 
                 {
@@ -17,8 +30,7 @@ ThreadPool::ThreadPool(size_t numThreads) : stop(false) {
                     if(this->stop && this->tasks.empty())
                         return;
 
-                    // priority_queue uses top() to peek and pop() to remove
-                    task_func = this->tasks.top().func; 
+                    task_func = this->tasks.top().func;
                     this->tasks.pop();
                 }
 
@@ -27,7 +39,7 @@ ThreadPool::ThreadPool(size_t numThreads) : stop(false) {
         });
     }
 }
-// ... (Destructor remains exactly the same) ...
+
 ThreadPool::~ThreadPool() {
     {
         std::unique_lock<std::mutex> lock(queueMutex);
